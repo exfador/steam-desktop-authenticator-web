@@ -47,7 +47,7 @@ Independent, self-hosted web interface for personal use. This project is not aff
   writes, and BOM-tolerant parsing; deleting an account moves the file to `./maFiles/.trash`
   instead of erasing it, so nothing is lost across restarts.
 - **Polished UI** — terminal-dark theme, animated background, fully responsive (desktop & mobile).
-- **One-command deploy** — production [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-deploy-sh-c51e.svg" alt="deploy.sh" align="middle">](deploy.sh) for Ubuntu (Node + nginx + systemd,
+- **One-command deploy** — production [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-deploy-sh-c51e.svg" alt="deploy.sh" align="absmiddle">](deploy.sh) for Ubuntu (Node + nginx + systemd,
   optional HTTP Basic Auth / UFW / Let's Encrypt TLS).
 
 ---
@@ -236,7 +236,7 @@ This is an independent project and is **not affiliated with, endorsed by, or con
   ничего не теряется при перезапуске.
 - **Стильный интерфейс** — тёмная терминальная тема, анимированный фон, полностью адаптивный
   (ПК и мобильный).
-- **Деплой одной командой** — скрипт [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-deploy-sh-c51e.svg" alt="deploy.sh" align="middle">](deploy.sh) для Ubuntu (Node + nginx + systemd,
+- **Деплой одной командой** — скрипт [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-deploy-sh-c51e.svg" alt="deploy.sh" align="absmiddle">](deploy.sh) для Ubuntu (Node + nginx + systemd,
   опционально HTTP Basic Auth / UFW / Let's Encrypt TLS).
 
 ---
