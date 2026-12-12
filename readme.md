@@ -1,27 +1,15 @@
-<div align="center">
+![Steam Guard Web](https://raw.githubusercontent.com/exfador/exfador/fdb1a880080dd2e3558e6246f057c2256d9ee6ba/assets/cxh-steam-desktop-authenticator-web.png)
 
-# Steam Desktop Authenticator — Web · SDA
+# Steam Desktop Authenticator Web
 
-**Self-hosted Steam Guard Mobile authenticator manager that runs in your browser.**
-Live Steam Guard codes, trade & market confirmations, and authenticator enroll / revoke — import a `.maFile` or create a brand-new authenticator. Cross-platform, no installer.
+Independent, self-hosted web interface for personal use. This project is not affiliated with Valve.
 
-[![license](https://img.shields.io/badge/license-AGPL--3.0-1f8a70)](LICENSE)
-[![node](https://img.shields.io/badge/node-%E2%89%A518-5eead4)](https://nodejs.org)
-[![runtime](https://img.shields.io/badge/runtime-Node.js%20%2B%20Express-2dd4bf)](#tech-stack)
-[![platform](https://img.shields.io/badge/platform-web%20%C2%B7%20any%20OS-99a3b2)](#quick-start)
+> [!WARNING]
+> **Keep account data private.** Never share verification codes, account files or recovery details in issues, screenshots or logs.
+>
+> **Берегите данные аккаунта.** Не публикуйте коды подтверждения, файлы аккаунта или данные восстановления в обсуждениях, скриншотах и журналах.
 
-![Steam Desktop Authenticator Web — screenshot](docs/screenshot.png)
-
-</div>
-
-> **TL;DR** — a web alternative to the classic Windows **Steam Desktop Authenticator (SDA)**.
-> It generates Steam Guard 2FA codes, confirms trades/market listings, and can add or remove
-> the Steam Guard **mobile authenticator** — all from a local web UI, on Windows, Linux or macOS.
-
-**Keywords:** Steam Guard · Steam Desktop Authenticator · SDA · maFile · mobile authenticator ·
-2FA · TOTP · Steam trade confirmations · shared_secret / identity_secret · self-hosted · Node.js.
-
----
+This file is the earlier English edition. [Current bilingual README](README.md)
 
 ## 🇷🇺 Описание
 
@@ -169,7 +157,7 @@ It installs Node (NodeSource), sets up an **nginx** reverse proxy and a **system
 
 ## License
 
-[**AGPL-3.0**](LICENSE) — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+**AGPL-3.0**
 
 This is an independent project and is **not affiliated with, endorsed by, or connected to Valve or Steam**.
 "Steam" is a trademark of Valve Corporation.
