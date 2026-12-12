@@ -47,7 +47,7 @@ Independent, self-hosted web interface for personal use. This project is not aff
   writes, and BOM-tolerant parsing; deleting an account moves the file to `./maFiles/.trash`
   instead of erasing it, so nothing is lost across restarts.
 - **Polished UI** — terminal-dark theme, animated background, fully responsive (desktop & mobile).
-- **One-command deploy** — production [`deploy.sh`](deploy.sh) for Ubuntu (Node + nginx + systemd,
+- **One-command deploy** — production [<kbd>deploy.sh</kbd>](deploy.sh) for Ubuntu (Node + nginx + systemd,
   optional HTTP Basic Auth / UFW / Let's Encrypt TLS).
 
 ---
@@ -59,7 +59,7 @@ npm install
 npm start
 ```
 
-Open **http://127.0.0.1:3000**
+Open `http://127.0.0.1:3000`
 
 Requires **Node.js ≥ 18**.
 
@@ -236,7 +236,7 @@ This is an independent project and is **not affiliated with, endorsed by, or con
   ничего не теряется при перезапуске.
 - **Стильный интерфейс** — тёмная терминальная тема, анимированный фон, полностью адаптивный
   (ПК и мобильный).
-- **Деплой одной командой** — скрипт [`deploy.sh`](deploy.sh) для Ubuntu (Node + nginx + systemd,
+- **Деплой одной командой** — скрипт [<kbd>deploy.sh</kbd>](deploy.sh) для Ubuntu (Node + nginx + systemd,
   опционально HTTP Basic Auth / UFW / Let's Encrypt TLS).
 
 ---
@@ -248,7 +248,7 @@ npm install
 npm start
 ```
 
-Откройте **http://127.0.0.1:3000**
+Откройте `http://127.0.0.1:3000`
 
 Требуется **Node.js ≥ 18**.
 
