@@ -1,15 +1,15 @@
-<div align="center">
+![Steam Guard Web](https://raw.githubusercontent.com/exfador/exfador/fdb1a880080dd2e3558e6246f057c2256d9ee6ba/assets/cxh-steam-desktop-authenticator-web.png)
 
-# Steam Desktop Authenticator — Web · SDA
+# Steam Desktop Authenticator Web
 
-[![license](https://img.shields.io/badge/license-AGPL--3.0-1f8a70)](LICENSE)
-[![node](https://img.shields.io/badge/node-%E2%89%A518-5eead4)](https://nodejs.org)
-[![runtime](https://img.shields.io/badge/runtime-Node.js%20%2B%20Express-2dd4bf)](#tech-stack)
-[![platform](https://img.shields.io/badge/platform-web%20%C2%B7%20any%20OS-99a3b2)](#quick-start)
+Independent, self-hosted web interface for personal use. This project is not affiliated with Valve.
+
+> [!WARNING]
+> **Keep account data private.** Never share verification codes, account files or recovery details in issues, screenshots or logs.
+>
+> **Берегите данные аккаунта.** Не публикуйте коды подтверждения, файлы аккаунта или данные восстановления в обсуждениях, скриншотах и журналах.
 
 ![Steam Desktop Authenticator Web — screenshot](docs/screenshot.png)
-
-</div>
 
 ---
 
@@ -195,7 +195,7 @@ You can deploy the app on a VDS server and manage your accounts remotely from an
 
 ### License
 
-[**AGPL-3.0**](LICENSE) — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+**AGPL-3.0**
 
 This is an independent project and is **not affiliated with, endorsed by, or connected to Valve or Steam**.
 "Steam" is a trademark of Valve Corporation.
@@ -386,7 +386,7 @@ cd /opt/sda && sudo bash deploy.sh
 
 ### Лицензия
 
-[**AGPL-3.0**](LICENSE) — см. [`LICENSE`](LICENSE) и [`NOTICE`](NOTICE).
+**AGPL-3.0**
 
 Независимый проект, **не аффилированный с Valve или Steam**.
 «Steam» — торговая марка Valve Corporation.
