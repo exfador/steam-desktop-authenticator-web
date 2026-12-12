@@ -9,7 +9,7 @@ Independent, self-hosted web interface for personal use. This project is not aff
 >
 > **Берегите данные аккаунта.** Не публикуйте коды подтверждения, файлы аккаунта или данные восстановления в обсуждениях, скриншотах и журналах.
 
-This file is the earlier English edition. [<kbd>Current bilingual README</kbd>](README.md)
+This file is the earlier English edition. [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-current-bilingual-readme-eaf0.svg" alt="Current bilingual README" align="middle">](README.md)
 
 ## 🇷🇺 Описание
 
@@ -42,7 +42,7 @@ This file is the earlier English edition. [<kbd>Current bilingual README</kbd>](
   writes, and BOM-tolerant parsing; deleting an account moves the file to `./maFiles/.trash`
   instead of erasing it, so nothing is lost across restarts.
 - **Polished UI** — terminal-dark theme, animated background, fully responsive (desktop & mobile).
-- **One-command deploy** — production [<kbd>deploy.sh</kbd>](deploy.sh) for Ubuntu (Node + nginx + systemd,
+- **One-command deploy** — production [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-deploy-sh-c51e.svg" alt="deploy.sh" align="middle">](deploy.sh) for Ubuntu (Node + nginx + systemd,
   optional HTTP Basic Auth / UFW / Let's Encrypt TLS).
 
 ---
