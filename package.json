@@ -1,6 +1,6 @@
 {
   "name": "coxerhub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "coxerhub — Steam Guard manager: live codes, trade/market actions, authenticator enroll & revoke",
   "type": "module",

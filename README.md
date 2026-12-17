@@ -1,29 +1,44 @@
-![Steam Guard Web](https://raw.githubusercontent.com/exfador/exfador/fdb1a880080dd2e3558e6246f057c2256d9ee6ba/assets/cxh-steam-desktop-authenticator-web.png)
+<h1 align="center">COXERHUB · Steam Desktop Authenticator Web</h1>
 
-# Steam Desktop Authenticator Web
+<p align="center">
+  Менеджер Steam Guard в браузере · Self-hosted Steam Guard manager<br>
+  <a href="#ru">Русский</a> · <a href="#en">English</a>
+</p>
 
-Independent, self-hosted web interface for personal use. This project is not affiliated with Valve.
+![COXERHUB · Добавление аккаунта в зимней теме](docs/coxerhub-desktop.jpg)
+
+<p align="center">
+  <a href="docs/coxerhub-intro.jpg"><img src="docs/coxerhub-intro.jpg" width="61%" alt="Заставка COXERHUB · Startup"></a>
+  <a href="docs/coxerhub-mobile.jpg"><img src="docs/coxerhub-mobile.jpg" width="19.3%" alt="Первый запуск на телефоне · Mobile"></a>
+  <a href="docs/coxerhub-details.jpg"><img src="docs/coxerhub-details.jpg" width="15.85%" alt="Карточка демо-аккаунта · Demo account"></a>
+</p>
+
+<p align="center"><sub>Нажмите на снимок, чтобы увеличить · Click an image to enlarge it</sub></p>
+
+Independent project for personal use. This project is not affiliated with Valve.
 
 > [!WARNING]
 > **Keep account data private.** Never share verification codes, account files or recovery details in issues, screenshots or logs.
 >
 > **Берегите данные аккаунта.** Не публикуйте коды подтверждения, файлы аккаунта или данные восстановления в обсуждениях, скриншотах и журналах.
 
-![Steam Desktop Authenticator Web — screenshot](docs/screenshot.png)
-
----
+<a name="en"></a>
 
 <details open>
-<summary><b>🇬🇧 English</b></summary>
+<summary><b>English</b></summary>
 
-> **TL;DR** — a web alternative to the classic Windows **Steam Desktop Authenticator (SDA)**.
-> Generates Steam Guard 2FA codes, confirms trades/market listings, and can add or remove
-> the Steam Guard **mobile authenticator** — all from a local web UI, on Windows, Linux or macOS.
+### Finding your way around
 
-**Keywords:** Steam Guard · Steam Desktop Authenticator · SDA · maFile · mobile authenticator ·
-2FA · TOTP · Steam trade confirmations · shared_secret / identity_secret · self-hosted · Node.js.
+The interface is in Russian. On the first visit, choose **Выбрать файл** to open the file picker or **Создать аутентификатор** to start without a file. On desktop, the selected account appears beside its details. At 860 CSS pixels or narrower, the list and details open one at a time.
 
----
+| In the interface | What to expect |
+| --- | --- |
+| **Поиск по имени или SteamID** | Press `/` when the list is visible to focus search. Press `Esc` in the field to clear the filter. |
+| **Сбросить поиск** | Restore the full list if there are no matches. |
+| **Обновить список** | Check the result of an unconfirmed import without resubmitting the file. A confirmed entry is selected automatically. |
+| **Настройки** | Toggle the winter theme (**Новогодний режим**) and the startup screen (**Заставка при запуске**) independently. Both are on by default. |
+
+Select **Пропустить** or press `Esc` to skip the startup screen. Loading continues in the background. With reduced motion enabled, the snow stays still and the startup screen closes as soon as the list is ready.
 
 ### Features
 
@@ -46,8 +61,8 @@ Independent, self-hosted web interface for personal use. This project is not aff
 - **Durable storage** — `.maFile`s live in `./maFiles` with collision-safe filenames, atomic
   writes, and BOM-tolerant parsing; deleting an account moves the file to `./maFiles/.trash`
   instead of erasing it, so nothing is lost across restarts.
-- **Polished UI** — terminal-dark theme, animated background, fully responsive (desktop & mobile).
-- **One-command deploy** — production [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-deploy-sh-c51e.svg" alt="deploy.sh" align="absmiddle">](deploy.sh) for Ubuntu (Node + nginx + systemd,
+- **Appearance** — a graphite theme or a winter landscape with lights and snow. The app serves Manrope, Fira Code and Montserrat locally.
+- **One-command deploy** — production [`deploy.sh`](https://github.com/exfador/steam-desktop-authenticator-web/blob/main/deploy.sh) for Ubuntu (Node + nginx + systemd,
   optional HTTP Basic Auth / UFW / Let's Encrypt TLS).
 
 ---
@@ -125,6 +140,9 @@ Pure **Node.js (ESM) + Express** backend, **undici** for proxied Steam requests,
 | `lib/rpc.js`         | Steam service message schemas & transport (`invokeService`) |
 | `lib/wire.js`        | Minimal protobuf codec (`packMessage` / `unpackMessage`)    |
 | `lib/netgate.js`     | Proxy dispatcher (HTTP/SOCKS via `undici`)                  |
+| `public/style.css` | Typography, responsive layout and controls |
+| `public/ui.js` | Shared interface elements and interaction |
+| `public/motion.css`, `public/season.js` | Startup, transitions, snow and lights |
 
 ---
 
@@ -204,14 +222,23 @@ This is an independent project and is **not affiliated with, endorsed by, or con
 
 ---
 
-<details>
-<summary><b>🇷🇺 Русский</b></summary>
+<a name="ru"></a>
 
-> **Коротко** — веб-альтернатива классическому Windows-приложению **Steam Desktop Authenticator (SDA)**.
-> Генерирует коды Steam Guard, подтверждает трейды и заявки на маркете, умеет добавлять и удалять
-> мобильный аутентификатор — всё через браузер, на Windows, Linux или macOS.
+<details open>
+<summary><b>Русский</b></summary>
 
----
+### Первый запуск и навигация
+
+На экране «Добавить аккаунт» нажмите **Выбрать файл**. Если файла нет, ниже есть кнопка **Создать аутентификатор**. На компьютере рядом со списком видны детали выбранного аккаунта. При ширине окна до 860 пикселей включительно список и детали открываются по очереди.
+
+| Что нужно сделать | Как это сделать |
+| --- | --- |
+| Найти запись | Когда виден список, нажмите `/` и введите имя или SteamID. Клавиша `Esc` в поле поиска очистит запрос. |
+| Вернуть все строки | При пустой выдаче нажмите **Сбросить поиск**. |
+| Проверить импорт | Подтверждённая запись выделяется автоматически. Если результат не удалось проверить, нажмите **Обновить список**. Заново отправлять файл не нужно. |
+| Изменить оформление | Откройте **Настройки**. **Новогодний режим** и **Заставка при запуске** включены по умолчанию. Каждый переключатель работает независимо. |
+
+Нажмите **Пропустить** или `Esc`, чтобы закрыть заставку. Список продолжит загружаться. Если в системе включено уменьшение движения, снег останется неподвижным, а заставка закроется сразу после загрузки списка.
 
 ### Возможности
 
@@ -231,12 +258,10 @@ This is an independent project and is **not affiliated with, endorsed by, or con
 - **Поиск и прокрутка** — фильтрация аккаунтов по имени или SteamID; список прокручивается
   автоматически при большом количестве аккаунтов.
 - **Прокси на аккаунт или глобальный** — HTTP / SOCKS через `undici` (`COXER_PROXY` / `STEAM_PROXY`).
-- **Надёжное хранилище** — `.maFile`-ы лежат в `./maFiles` с безколлизионными именами, атомарными
-  записями и BOM-устойчивым парсером; удаление аккаунта перемещает файл в `./maFiles/.trash`,
-  ничего не теряется при перезапуске.
-- **Стильный интерфейс** — тёмная терминальная тема, анимированный фон, полностью адаптивный
-  (ПК и мобильный).
-- **Деплой одной командой** — скрипт [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-deploy-sh-c51e.svg" alt="deploy.sh" align="absmiddle">](deploy.sh) для Ubuntu (Node + nginx + systemd,
+- **Хранение файлов** — приложение сохраняет файлы `.maFile` в `./maFiles` под уникальными именами.
+  При удалении аккаунта из списка его файл перемещается в `./maFiles/.trash`.
+- **Оформление** — графитовая тема или зимний пейзаж с гирляндой и снегом. Manrope, Fira Code и Montserrat загружаются с сервера приложения.
+- **Деплой одной командой** — скрипт [`deploy.sh`](https://github.com/exfador/steam-desktop-authenticator-web/blob/main/deploy.sh) для Ubuntu (Node + nginx + systemd,
   опционально HTTP Basic Auth / UFW / Let's Encrypt TLS).
 
 ---
@@ -314,6 +339,9 @@ npm start
 | `lib/rpc.js`         | Схемы сообщений Steam и транспорт (`invokeService`)         |
 | `lib/wire.js`        | Минимальный protobuf-кодек (`packMessage` / `unpackMessage`)|
 | `lib/netgate.js`     | Диспетчер прокси (HTTP/SOCKS через `undici`)                |
+| `public/style.css` | Типографика, адаптивная вёрстка и элементы управления |
+| `public/ui.js` | Общие элементы интерфейса и их поведение |
+| `public/motion.css`, `public/season.js` | Заставка, переходы, снег и гирлянда |
 
 ---
 
