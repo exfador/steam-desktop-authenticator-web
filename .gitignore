@@ -1,0 +1,12 @@
+/maFiles/
+*.[mM][aA][fF][iI][lL][eE]
+/.trash/
+.env
+.env.*
+!.env.example
+node_modules/
+*.log
+/.agents/
+/AGENTS.md
+/DESIGN.md
+/skills-lock.json
