@@ -1,0 +1,256 @@
+:root {
+  --settle: cubic-bezier(.2,.8,.2,1);
+  --spring: cubic-bezier(.2,1.42,.4,1);
+}
+body { isolation: isolate; }
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: pointer;
+  background: #0c1116;
+  color: #f5fafc;
+}
+.night-sky {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 46%, #213236, transparent 53%);
+}
+.winter .night-sky {
+  background: radial-gradient(ellipse at 50% 56%, #11333f 0, transparent 59%),
+    linear-gradient(#07131f 5%, #102735 57%, #458684 100%);
+}
+.winter .night-sky::before {
+  content: "";
+  position: absolute;
+  inset: -10% -30%;
+  background:
+    radial-gradient(ellipse 52% 12% at 32% 61%, #5fffc72e, transparent 100%),
+    radial-gradient(ellipse 54% 17% at 72% 61%, #5cb3e941, transparent 100%);
+  transform: skewY(-12deg);
+  animation: northern-lights 3.8s var(--settle) both;
+}
+.winter .night-sky::after, .winter.no-accounts main::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(180px, 30vw, 45vh);
+  background: url("winter.svg") center bottom / 100% 100% no-repeat;
+}
+.winter .night-sky::after { animation: horizon 1.6s var(--settle) both; }
+.splash-center {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: clamp(13px, 2.4vh, 23px);
+  transform: translateY(-4vh);
+}
+.splash-mark {
+  width: clamp(90px, 15vmin, 150px);
+  aspect-ratio: 1;
+  position: relative;
+  animation: glass-enter .83s var(--settle) both;
+}
+.splash-mark img {
+  width: 100%;
+  height: 100%;
+  filter: invert(.9) hue-rotate(180deg) drop-shadow(0 10px 24px #020e1359);
+}
+.splash-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mask: url("brand/cxh-dark-glass-x.png") center / contain no-repeat;
+  background: linear-gradient(113deg, transparent 37%, #ebffff5e 45%, white 49%, #aff6ff36 54%, transparent 58%) 110% 50% / 350% 100%;
+  animation: shine 1.09s .28s var(--settle) both;
+}
+.wordmark {
+  font: 800 clamp(24px, 4vmin, 39px)/1.15 Montserrat, Manrope, sans-serif;
+  letter-spacing: .035em;
+  animation: reveal .68s .15s var(--settle) both;
+}
+.splash-track {
+  width: 112px;
+  height: 2px;
+  margin-top: 5px;
+  background: #c1e3e52e;
+  overflow: hidden;
+  border-radius: 2px;
+  animation: reveal .5s .28s var(--settle) both;
+}
+.splash-track::after {
+  display: block;
+  content: "";
+  width: 62%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--accent), #f0fffa, transparent);
+  animation: sweep 1.08s .25s ease-in-out infinite both;
+}
+#skipIntro {
+  position: absolute;
+  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: var(--control);
+  font-size: 13px;
+  font-weight: 650;
+  background: #0d1b25a8;
+  color: #d3e2e8;
+}
+#skipIntro .icon { width: 16px; transform: rotate(180deg); }
+#splash.depart { pointer-events: none; animation: fade-out .38s ease-out both; }
+.depart .splash-center { animation: logo-away .35s var(--settle) both; }
+.booting :is(.topbar, main, .welcome, .notice, .sync-status) { visibility: hidden; }
+#snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .46;
+  mask-image: radial-gradient(ellipse at center, #0006, #000 84%);
+}
+.booting #snow { z-index: 81; opacity: .88; }
+.winter {
+  --bg: #0d151e;
+  --base: #101c27;
+  --line: #25343e;
+  --surface: #172530;
+  --raised: #1d313e;
+  --hover: #263b46;
+  --border: #3a505e;
+  --accent: #76eed4;
+  background: radial-gradient(ellipse 100% 70% at 57% 0, #142c38, transparent 80%) var(--bg);
+}
+.winter.no-accounts main { position: relative; }
+.winter.no-accounts main::before {
+  position: absolute;
+  z-index: -2;
+  opacity: .52;
+  pointer-events: none;
+  height: min(22vh, 22vw);
+  mask-image: linear-gradient(to top, #000 45%, transparent);
+}
+.winter .reactor {
+  border-color: #375d66;
+  background: linear-gradient(106deg, #102e35 4%, #12303890 41%, transparent 65%),
+    url("winter.svg") bottom center / 100% 76% no-repeat,
+    radial-gradient(ellipse at 50% 46%, #276572, transparent 65%), #113140;
+}
+.winter .dial { background: #102a34; box-shadow: 0 0 28px #081c2e55; }
+.winter .ring-track { stroke: #102a34; }
+.winter .ring-base { stroke: #37545f; }
+.winter .copy-mark { background: #153942; }
+.winter .topbar { position: relative; z-index: 2; border-bottom-color: #263843; margin-bottom: 12px; }
+.festoon { display: none; }
+.winter .festoon {
+  display: flex;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: clamp(31px, 5vw, 48px);
+  pointer-events: none;
+  overflow: clip;
+  padding-bottom: 5px;
+}
+.winter .topbar .festoon { top: calc(100% - 8px); height: 34px; }
+.festoon svg { flex: 1; min-width: 0; height: 100%; overflow: visible; }
+.lamp-light { animation: glow 3.4s ease-in-out infinite alternate; }
+.festoon svg:nth-child(even) { transform: scaleX(-1); }
+.festoon svg:nth-child(even) .lamp-light { animation-direction: alternate-reverse; }
+.winter .settings-body .switch:first-child b { color: var(--accent); }
+@keyframes glass-enter {
+  from { opacity: 0; transform: perspective(570px) translateY(18px) rotateY(-46deg) scale(.8); }
+  65% { opacity: 1; transform: perspective(570px) translateY(-2px) rotateY(5deg) scale(1.04); }
+  to { transform: perspective(570px) rotateY(0); }
+}
+@keyframes northern-lights {
+  from { opacity: .28; transform: translate(-12%, 4%) skewY(-19deg); }
+  to { opacity: 1; transform: translate(3%, -4%) skewY(-10deg); }
+}
+@keyframes horizon { from { opacity: .42; transform: translateY(5%) scale(1.035); } }
+@keyframes shine { from { background-position: 110% 50%; } to { background-position: -12% 50%; } }
+@keyframes sweep { from { transform: translateX(-105%); } to { transform: translateX(169%); } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes logo-away { to { transform: translateY(-5vh) scale(.95); opacity: 0; } }
+@keyframes glow { 0% { opacity: .36; } 65%, 100% { opacity: 1; } }
+@keyframes reveal { from { opacity: 0; transform: translateY(9px); } }
+@keyframes soften { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(12px) scale(.976); } }
+@keyframes screen-in { from { opacity: .24; transform: scale(.978); } }
+@keyframes back-in { from { opacity: .28; transform: scale(.983); } }
+@keyframes tick { from { transform: scale(.88); } 62% { transform: scale(1.07); } }
+@keyframes drop { from { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: no-preference) {
+  button, summary {
+    transition: background-color .14s, color .14s, border-color .14s, transform .15s var(--settle), opacity .14s;
+  }
+  button:active:not(:disabled, .acct-select), summary:active { transform: scale(.966); transition-duration: 75ms; }
+  .icon-btn .icon, .settings-btn .icon, .btn-accent .plus, .dropzone .icon, .avatar, .copy-mark, .preferences .down {
+    transition: transform .24s var(--spring), border-color .16s, color .16s;
+  }
+  .acct:active .avatar, .code-action:active .copy-mark { transform: scale(.9); }
+  .acct.active .avatar { animation: tick .27s var(--settle); }
+  .acct-search-wrap, input:not([type=checkbox]) { transition: border-color .15s, background-color .15s, box-shadow .15s; }
+  .switch input::before { transition: transform .24s var(--spring); }
+  .overlay { animation: soften .16s var(--settle); }
+  .modal { animation: dialog-in .22s var(--settle); }
+  .ctx-menu { transform-origin: top right; animation: pop .155s var(--settle); }
+  .hint { animation: soften .12s var(--settle); }
+  .notice, .sync-status, .field-error, .warn-box.err, .acct-empty, .load-error, #confArea > *, .preferences[open] > :not(summary) { animation: reveal .2s var(--settle); }
+  .detail-title, .reactor-wrap, .confirm-head, .preferences { animation: soften .17s ease-out; }
+  body:not(.booting) .first-account { animation: reveal .28s var(--settle) backwards; }
+  .file-stack, .folder-lip, .sheet, #emptyCreate .back { transition: transform .26s var(--spring); }
+  .drag .sheet, .file-target:focus-visible .sheet { transform: translateY(-7px) rotate(4deg); }
+  .drag .folder-lip { transform: skewX(-17deg) scaleY(.88); }
+  .drag .file-stack { transform: rotate(0) scale(1.05); }
+  body:not(.booting) .topbar, .welcome { animation: soften .24s var(--settle); }
+  .drag .upload { animation: drop .45s ease-out alternate infinite; }
+  .toast { transition: opacity .16s, transform .22s var(--settle), visibility 0s .22s; }
+  .toast.show { transition-delay: 0s; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .file-target:hover .sheet { transform: translateY(-6px) rotate(3deg); }
+  .file-target:hover .folder-lip { transform: skewX(-14deg) scaleY(.92); }
+  #emptyCreate:hover .back { transform: translateX(3px) rotate(180deg); }
+  .icon-btn:hover .x { transform: rotate(8deg) scale(1.1); }
+  .settings-btn:hover .settings { transform: rotate(-12deg); }
+  .btn-accent:hover .plus { transform: rotate(90deg); }
+  .dropzone:hover .upload { transform: translateY(-3px); }
+  .acct:hover .avatar { transform: scale(1.06); }
+  .code-action:hover .copy-mark { transform: translateY(-2px); }
+}
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  .view-detail .detail { transform-origin: right center; animation: screen-in .21s var(--settle); }
+  body:not(.view-detail) .sidebar { transform-origin: left center; animation: back-in .19s var(--settle); }
+  .detail-title, .reactor-wrap, .confirm-head, .preferences { animation: none; }
+}
+@media (max-width: 860px) {
+  .winter .topbar .festoon { top: calc(100% - 4px); height: 27px; }
+  .winter .topbar { margin-bottom: 9px; }
+  .winter .night-sky::after { height: min(31vh, 300px); background-size: max(100%, 840px) 100%; background-position: 66% bottom; }
+  .winter.no-accounts main::before { height: min(21vh, 26%); background-size: max(100%, 740px) 100%; background-position: 65% bottom; }
+}
+@media (max-height: 535px) {
+  .splash-mark { width: 76px; }
+  .winter .night-sky::after { height: 32vh; }
+  .winter .topbar { margin-bottom: 4px; }
+  .winter .topbar .festoon { height: 21px; }
+  #skipIntro { bottom: 4px; }
+}
+@media (max-width: 560px) and (max-height: 680px) {
+  .winter.no-accounts main::before { height: 17%; opacity: .38; }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .splash-mark, .wordmark, .splash-track, .lamp-light, .night-sky::before, .night-sky::after, .splash-mark::after, .splash-track::after { animation: none !important; }
+}
+@media (forced-colors: active) {
+  #snow, .winter .festoon, .winter.no-accounts main::before, .winter .night-sky::after { display: none; }
+}
