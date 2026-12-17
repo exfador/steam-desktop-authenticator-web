@@ -203,4 +203,3 @@ document.addEventListener('pointerout', e => {
 for (const event of ['pointerdown', 'keydown', 'focusout', 'resize', 'scroll']) {
   window.addEventListener(event, clearHint, true)
 }
-
