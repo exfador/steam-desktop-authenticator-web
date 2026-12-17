@@ -1,5 +1,3 @@
-![Steam Guard Web](https://raw.githubusercontent.com/exfador/exfador/fdb1a880080dd2e3558e6246f057c2256d9ee6ba/assets/cxh-steam-desktop-authenticator-web.png)
-
 # Steam Desktop Authenticator Web
 
 Independent, self-hosted web interface for personal use. This project is not affiliated with Valve.
