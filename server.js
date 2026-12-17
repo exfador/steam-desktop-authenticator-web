@@ -15,7 +15,10 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
 
-app.use(express.json({ limit: '5mb' }));
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, express.json({ limit: '5mb' }));
 app.use(express.static(path.join(here, 'public')));
 
 const route = (fn) => (req, res) =>
@@ -28,7 +31,13 @@ app.get('/api/accounts', route(async (_req, res) => {
 }));
 
 app.post('/api/accounts/import', route(async (req, res) => {
-  const files = req.body.files || [];
+  const files = req.body?.files;
+  if (!Array.isArray(files) || !files.length) {
+    return res.status(400).json({ error: 'Выберите хотя бы один файл.' });
+  }
+  if (files.some(file => typeof file?.name !== 'string' || !file.name.trim() || typeof file.content !== 'string')) {
+    return res.status(400).json({ error: 'Не удалось прочитать список файлов. Выберите их повторно.' });
+  }
   const passphrase = req.body.password || '';
 
   let manifest = null;
@@ -76,7 +85,13 @@ app.post('/api/accounts/import', route(async (req, res) => {
 }));
 
 app.delete('/api/accounts/:id', route(async (req, res) => {
-  res.json({ ok: registry.dropAccount(req.params.id) });
+  if (!registry.findAccount(req.params.id)) {
+    return res.status(404).json({ ok: false, error: 'Аккаунта уже нет в списке.' });
+  }
+  if (!registry.dropAccount(req.params.id)) {
+    return res.status(409).json({ ok: false, error: 'Файл не перемещён в корзину. Аккаунт остался в списке.' });
+  }
+  res.json({ ok: true });
 }));
 
 app.get('/api/accounts/:id/file', route(async (req, res) => {
@@ -168,9 +183,21 @@ app.post('/api/enroll/:id/cancel', route(async (req, res) => {
   res.json({ ok: true });
 }));
 
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Запрошенный раздел не найден.' });
+});
+
+app.use('/api', (error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.status === 413) return res.status(413).json({ error: 'Запрос больше 5 МБ. Выберите меньше файлов.' });
+  if (error.status === 415) return res.status(415).json({ error: 'Формат запроса не поддерживается.' });
+  if (error.status === 400) return res.status(400).json({ error: 'Не удалось прочитать запрос. Проверьте формат данных.' });
+  res.status(500).json({ error: 'Ошибка сервера. Повторите попытку позже.' });
+});
+
 const count = registry.loadVaults();
-app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, () => {
   console.log(`\n  coxerhub — Steam Guard manager`);
   console.log(`  загружено профилей: ${count} (./maFiles)`);
-  console.log(`  http://${HOST}:${PORT}\n`);
+  console.log(`  http://${HOST}:${server.address().port}\n`);
 });

@@ -2,6 +2,7 @@ const $ = (sel) => document.querySelector(sel);
 let accounts = [];
 let selectedId = null;
 let lastCodes = {};
+let remaining = null;
 let acctFilter = '';
 
 const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -11,15 +12,41 @@ const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a
 const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M5 15V5a2 2 0 012-2h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/></svg>';
 const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none"><path d="M3 3l18 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M10.6 6.2A9.8 9.8 0 0112 6c6.5 0 10 7 10 7a17 17 0 01-3 3.8M6.2 6.3A17 17 0 002 13s3.5 7 10 7a9.6 9.6 0 004-.9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const ICON_DOTS = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>';
+const ICON_DOTS = icon('more');
 const credsCache = {};
 
 async function api(url, opts) {
-  const res = await fetch(url, opts);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  let res;
+  try {
+    res = await fetch(url, opts);
+  } catch (error) {
+    throw new Error(error.name === 'TimeoutError' ? 'Сервер не ответил вовремя.' : 'Нет связи с сервером.');
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || typeof data !== 'object' || Array.isArray(data)) {
+    const error = new Error(data?.error || 'Сервер вернул неожиданный ответ.');
+    error.status = res.status;
+    throw error;
+  }
   return data;
 }
+
+function clearNotice() {
+  $('#notice').hidden = true;
+  $('#noticeText').textContent = '';
+  $('#noticeRetry').onclick = null;
+}
+
+function showNotice(message, retry) {
+  const button = $('#noticeRetry');
+  $('#toast').classList.remove('show');
+  $('#notice').hidden = false;
+  $('#noticeText').textContent = message;
+  button.hidden = !retry;
+  button.onclick = retry || null;
+}
+
+$('#noticeClose').addEventListener('click', clearNotice);
 
 function toast(msg) {
   const t = $('#toast');
@@ -31,6 +58,12 @@ function toast(msg) {
 
 const dropzone = $('#dropzone');
 const fileInput = $('#fileInput');
+
+for (const type of ['dragover', 'drop']) {
+  document.addEventListener(type, event => {
+    if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+  });
+}
 
 dropzone.addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
@@ -53,9 +86,11 @@ fileInput.addEventListener('change', () => {
 dropzone.addEventListener('drop', (ev) => readFiles([...ev.dataTransfer.files]));
 
 document.addEventListener('paste', (ev) => {
-  const text = ev.clipboardData.getData('text');
+  if (modalRoot || ev.defaultPrevented || ev.target.isContentEditable || ev.target.closest?.('input, textarea, select')) return;
+  const text = ev.clipboardData?.getData('text');
   if (text && text.trim().startsWith('{')) {
-    importFiles([{ name: `pasted-${Date.now()}.maFile`, content: text }]);
+    ev.preventDefault();
+    readFiles([new File([text], `pasted-${Date.now()}.maFile`)]);
   }
 });
 
@@ -67,18 +102,36 @@ if (acctSearch) {
   });
 }
 
-function readFiles(files) {
-  const payloads = [];
-  let pending = files.length;
-  if (!pending) return;
-  files.forEach((file) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      payloads.push({ name: file.name, content: reader.result });
-      if (--pending === 0) importFiles(payloads);
-    };
-    reader.readAsText(file);
-  });
+function setImporting(active) {
+  document.body.classList.toggle('importing', active);
+  const label = active ? 'Импортируем…' : 'Импортировать .maFile';
+  for (const button of [dropzone, $('#emptyImport')]) {
+    button.disabled = active;
+    button.setAttribute('aria-busy', String(active));
+  }
+  dropzone.setAttribute('aria-label', label);
+  dropzone.querySelector('strong').textContent = label;
+  const action = active ? label : 'Выбрать файл';
+  $('#fileAction').textContent = action;
+  $('#emptyImport').setAttribute('aria-label', action);
+}
+
+async function readFiles(files) {
+  if (!files.length || modalRoot || dropzone.disabled) return;
+  clearNotice();
+  if (files.reduce((size, file) => size + file.size, 0) > 5 * 1024 * 1024) {
+    showNotice('Размер файлов больше 5 МБ. Выберите меньше файлов.');
+    return;
+  }
+  setImporting(true);
+  try {
+    const payloads = await Promise.all(files.map(async file => ({ name: file.name, content: await file.text() })));
+    await importFiles(payloads);
+  } catch {
+    showNotice('Не удалось прочитать файл. Выберите его заново.');
+  } finally {
+    setImporting(false);
+  }
 }
 
 async function importFiles(files, password) {
@@ -90,89 +143,207 @@ async function importFiles(files, password) {
     });
 
     if (needPassword && !password) {
-      const pw = prompt('Этот mafile зашифрован SDA. Введите пароль:');
+      const pw = await ask({
+        title: 'Файл зашифрован',
+        message: 'Для импорта этого файла SDA требуется пароль.',
+        action: 'Импортировать', field: true,
+      });
       if (pw) return importFiles(files, pw);
       toast('Импорт отменён (нужен пароль)');
       return;
     }
-    const ok = results.filter((r) => r.ok).length;
-    const fail = results.filter((r) => !r.ok && r.error !== 'encrypted');
-    toast(`Импортировано: ${ok}${fail.length ? `, ошибок: ${fail.length}` : ''}`);
-    if (fail.length) console.warn('Import errors:', fail);
-    await loadAccounts();
+    if (!Array.isArray(results)) {
+      showNotice('Сервер не вернул результат импорта. Проверьте список.', () => loadAccounts());
+      return;
+    }
+    const accepted = results.filter(r => r?.ok);
+    if (!accepted.length) {
+      const error = results.find(r => r?.error)?.error;
+      showNotice(error && /[а-яё]/i.test(error) ? error : 'Не удалось добавить аккаунт. Проверьте формат и содержимое файла.');
+      return;
+    }
+    const ids = accepted.map(r => r.account?.id).filter(id => id != null);
+    await verifyImport(ids, results.length);
   } catch (e) {
-    toast('Ошибка импорта: ' + e.message);
+    showNotice('Ошибка импорта. ' + e.message, e.status ? null : () => loadAccounts());
   }
 }
 
-async function loadAccounts() {
-  const { accounts: list } = await api('/api/accounts');
+async function verifyImport(ids, count) {
+  const retry = () => verifyImport(ids, count);
+  const list = await loadAccounts(ids, retry);
+  if (!list) return;
+  const visible = new Set(list.map(a => a.id));
+  const matched = ids.filter(id => visible.has(id));
+  const confirmed = new Set(matched).size;
+  if (!confirmed) {
+    showNotice('Аккаунт не появился в списке. Импорт не подтверждён.', retry);
+  } else if (matched.length !== count) {
+    showNotice(`В списке подтверждено аккаунтов: ${confirmed}. Не удалось импортировать файлов: ${count - matched.length}.`, matched.length < ids.length ? retry : null);
+  } else {
+    toast(`Импортировано: ${confirmed}`);
+  }
+}
+
+let listRequest = 0;
+let listLoaded = false;
+
+async function loadAccounts(importedIds = [], retryAction) {
+  const request = ++listRequest;
+  const retry = $('#retryLoad');
+  retry.disabled = $('#noticeRetry').disabled = true;
+  retry.textContent = 'Загружаем…';
+  let list;
+  try {
+    ({accounts: list} = await api('/api/accounts', {signal: AbortSignal.timeout(12000)}));
+    if (!Array.isArray(list) || list.some(row => row?.id == null)) throw new Error('Список аккаунтов недоступен');
+  } catch {
+    if (request !== listRequest) return;
+    if (listLoaded) {
+      showNotice(retryAction ? 'Не удалось проверить импорт. Обновите список.' : 'Не удалось обновить список. Показаны последние доступные данные.', retryAction || (() => loadAccounts()));
+    } else {
+      document.body.classList.remove('loading');
+      document.body.classList.add('load-failed');
+      $('#loadError').hidden = false;
+    }
+    return;
+  } finally {
+    if (request === listRequest) {
+      retry.disabled = $('#noticeRetry').disabled = false;
+      retry.textContent = 'Повторить';
+    }
+  }
+  if (request !== listRequest) return;
+  clearNotice();
+  listLoaded = true;
+  displayAccounts(list, importedIds);
+  return list;
+}
+
+function displayAccounts(list, importedIds = []) {
+  closeAcctMenu();
+  $('#loadError').hidden = true;
+  document.body.classList.remove('loading', 'load-failed');
+  document.body.classList.toggle('no-accounts', !list.length);
+  $('#emptyState').hidden = !!list.length;
   accounts = list;
-  if (selectedId && !accounts.find((a) => a.id === selectedId)) selectedId = null;
-  if (!selectedId && accounts.length) selectedId = accounts[0].id;
+  if (!list.length) {
+    document.body.classList.remove('update-failed');
+    acctSearch.value = acctFilter = '';
+    lastCodes = {};
+    remaining = null;
+  }
+  const listed = new Set(accounts.map(a => a.id));
+  const importedId = importedIds.find(id => listed.has(id));
+  if (importedId != null) {
+    selectedId = importedId;
+    acctSearch.value = acctFilter = '';
+    if (history.state?.detail) history.replaceState({detail:true, accountId:selectedId}, '');
+  }
+  if (!listed.has(selectedId)) {
+    const saved = history.state?.accountId;
+    selectedId = listed.has(saved) ? saved : accounts[0]?.id ?? null;
+  }
+  if (history.state?.detail && !listed.has(history.state.accountId)) {
+    history.replaceState(null, '');
+    setMobileScreen(false);
+  }
   renderAccounts();
   renderDetail();
+  if (importedId != null) {
+    $('.acct.active')?.scrollIntoView({block: 'nearest'});
+    $('#detail').scrollTop = 0;
+  }
 }
+
+function clearFilter() {
+  acctSearch.value = acctFilter = '';
+  renderAccounts();
+  acctSearch.focus();
+}
+
+$('#clearSearch').addEventListener('click', clearFilter);
+document.addEventListener('keydown', e => {
+  if (modalRoot || !accounts.length || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape' && e.target === acctSearch && acctFilter) clearFilter();
+  if (e.key === '/' && !e.target.matches('input,textarea') && acctSearch.getClientRects().length) {
+    e.preventDefault();
+    acctSearch.focus();
+  }
+});
 
 function renderAccounts() {
   const el = $('#accounts');
-  el.innerHTML = '';
-
-  const wrap = $('#acctSearchWrap');
-  if (wrap) wrap.hidden = accounts.length <= 5;
+  const top = el.scrollTop;
   const f = acctFilter;
   const list = f
-    ? accounts.filter((a) => (a.accountName || '').toLowerCase().includes(f) || (a.steam64 || '').includes(f))
+    ? accounts.filter(a => (a.accountName || '').toLowerCase().includes(f) || String(a.steam64 || '').includes(f))
     : accounts;
-  const countEl = $('#acctCount');
-  if (countEl) countEl.textContent = f ? `${list.length}/${accounts.length}` : String(accounts.length);
-
-  if (!list.length) {
-    if (accounts.length) el.innerHTML = '<div class="acct-empty">ничего не найдено</div>';
+  $('#acctCount').textContent = f ? `${list.length} из ${accounts.length}` : String(accounts.length);
+  $('#clearSearch').hidden = !acctSearch.value;
+  el.replaceChildren();
+  if (!list.length && accounts.length) {
+    el.innerHTML = `<div class="acct-empty">${icon('search')}<b>Нет совпадений</b><p>Проверьте имя или SteamID.</p><button class="btn" type="button">Сбросить поиск</button></div>`;
+    el.querySelector('button').onclick = clearFilter;
     return;
   }
 
-  list.forEach((a) => {
+  list.forEach(a => {
     const div = document.createElement('div');
     div.className = 'acct' + (a.id === selectedId ? ' active' : '');
+    const name = escapeHtml(a.accountName || 'Без имени');
+    const status = a.hasSession ? 'Есть сессия' : 'Только коды';
     div.innerHTML = `
-      <div class="acct-main">
-        <div class="name">${escapeHtml(a.accountName)}</div>
-        <div class="meta"><span class="sid">${a.steam64 || 'нет SteamID'}</span>
-          ${a.hasSession ? '<span class="pill ok">сессия</span>' : '<span class="pill">только коды</span>'}
-        </div>
-      </div>
-      <div class="acct-right">
-        <div class="mini-code" data-code="${a.id}">${lastCodes[a.id] || '·····'}</div>
-        <button class="acct-kebab" aria-label="Меню аккаунта" title="Меню аккаунта">${ICON_DOTS}</button>
-      </div>`;
-    div.addEventListener('click', () => selectAccount(a.id));
-    div.addEventListener('contextmenu', (ev) => {
+      <button class="acct-select" aria-current="${a.id === selectedId}" type="button">
+        ${avatar(a)}
+        <span class="acct-main">
+          <span class="name">${name}</span>
+          <span class="meta"><span class="state-dot ${a.hasSession ? 'online' : ''}" aria-label="${status}" role="img"></span>${escapeHtml(a.steam64 || 'Нет SteamID')}</span>
+        </span>
+        <span class="mini-code" data-code="${escapeAttr(a.id)}">${escapeHtml(lastCodes[a.id] || '·····')}</span>
+      </button>
+      <button class="acct-kebab icon-btn" aria-label="Меню аккаунта ${name}" aria-haspopup="menu" aria-expanded="false">${ICON_DOTS}</button>`;
+    const select = div.querySelector('.acct-select');
+    const menuBtn = div.querySelector('.acct-kebab');
+    select.addEventListener('click', () => selectAccount(a.id));
+    div.addEventListener('contextmenu', ev => {
       ev.preventDefault();
-      selectAccount(a.id);
-      showAcctMenu(ev.clientX, ev.clientY, a.id);
+      selectAccount(a.id, false);
+      showAcctMenu(ev.clientX, ev.clientY, a.id, {trigger:menuBtn});
     });
-    div.querySelector('.acct-kebab').addEventListener('click', (ev) => {
+    menuBtn.addEventListener('click', ev => {
       ev.stopPropagation();
-      const r = ev.currentTarget.getBoundingClientRect();
-      const mx = r.right;
-      const my = r.bottom + 4;
-      selectAccount(a.id);
-      showAcctMenu(mx, my, a.id, { anchorRight: true });
+      if (acctMenuEl?.opener === menuBtn) return closeAcctMenu(true);
+      const r = menuBtn.getBoundingClientRect();
+      selectAccount(a.id, false);
+      showAcctMenu(r.right, r.bottom + 4, a.id, {anchorRight:true, trigger:menuBtn});
     });
     el.appendChild(div);
   });
+  el.scrollTop = top;
 }
 
-function selectAccount(id) {
+function selectAccount(id, navigate = true) {
   selectedId = id;
-  renderAccounts();
+  if (history.state?.detail) history.replaceState({detail:true, accountId:id}, '');
+  document.querySelectorAll('.acct').forEach(row => {
+    const active = row.querySelector('[data-code]').dataset.code === String(id);
+    row.classList.toggle('active', active);
+    row.querySelector('.acct-select').setAttribute('aria-current', String(active));
+  });
   renderDetail();
+  $('#detail').scrollTop = 0;
+  if (navigate) openDetails();
 }
 
 let acctMenuEl = null;
-function closeAcctMenu() {
-  if (acctMenuEl) { acctMenuEl.remove(); acctMenuEl = null; }
+function closeAcctMenu(restore = false) {
+  if (!acctMenuEl) return;
+  const opener = acctMenuEl.opener;
+  opener?.setAttribute('aria-expanded', 'false');
+  acctMenuEl.remove();
+  acctMenuEl = null;
+  if (restore === true) opener?.focus({preventScroll:true});
 }
 function showAcctMenu(x, y, id, opts = {}) {
   closeAcctMenu();
@@ -181,14 +352,31 @@ function showAcctMenu(x, y, id, opts = {}) {
   menu.innerHTML = `
     <button class="ctx-item" data-act="download">${ICON_DOWNLOAD}<span>Скачать .maFile</span></button>
     <button class="ctx-item danger" data-act="delete">${ICON_TRASH}<span>Удалить из списка</span></button>`;
+  menu.setAttribute('role','menu');
+  menu.setAttribute('aria-label','Действия с аккаунтом');
+  menu.opener = opts.trigger;
+  opts.trigger?.setAttribute('aria-expanded', 'true');
+  const buttons = [...menu.querySelectorAll('button')];
+  for (const button of buttons) button.setAttribute('role', 'menuitem');
+  menu.addEventListener('keydown', e => {
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      e.preventDefault();
+      closeAcctMenu(true);
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+      e.preventDefault();
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? 1 : 1 - buttons.indexOf(document.activeElement);
+      buttons[next]?.focus({preventScroll:true});
+    }
+  });
   document.body.appendChild(menu);
   const r = menu.getBoundingClientRect();
   const left = opts.anchorRight ? x - r.width : x;
   menu.style.left = Math.max(8, Math.min(left, window.innerWidth - r.width - 8)) + 'px';
   menu.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
-  menu.querySelector('[data-act="download"]').addEventListener('click', () => { closeAcctMenu(); downloadVault(id); });
-  menu.querySelector('[data-act="delete"]').addEventListener('click', () => { closeAcctMenu(); removeAccount(id); });
+  menu.querySelector('[data-act="download"]').addEventListener('click', () => { closeAcctMenu(true); downloadVault(id); });
+  menu.querySelector('[data-act="delete"]').addEventListener('click', () => { closeAcctMenu(true); removeAccount(id); });
   acctMenuEl = menu;
+  buttons[0].focus({preventScroll:true});
 }
 window.addEventListener('click', closeAcctMenu);
 window.addEventListener('scroll', closeAcctMenu, true);
@@ -203,7 +391,7 @@ function downloadVault(id) {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  toast('Скачивание .maFile…');
+  toast('Запрос на скачивание отправлен');
 }
 
 async function getCredentials(id) {
@@ -217,63 +405,87 @@ function renderDetail() {
   const el = $('#detail');
   const a = accounts.find((x) => x.id === selectedId);
   if (!a) {
-    el.innerHTML = '<div class="empty"><p>Выберите аккаунт слева или импортируйте .maFile</p></div>';
+    el.replaceChildren();
+    setMobileScreen(false);
     return;
   }
   el.innerHTML = `
+    <button class="back-list" id="backList">${icon('back')}Аккаунты</button>
+    <div class="detail-title">
+      ${avatar(a)}
+      <div class="identity">
+        <h2 class="acct-title">${escapeHtml(a.accountName || 'Без имени')}</h2>
+        <div class="acct-id"><span>${escapeHtml(a.steam64 || 'Нет SteamID')}</span>
+        <span class="presence"><span class="state-dot ${a.hasSession ? 'online' : ''}"></span>${a.hasSession ? 'Есть сессия' : 'Только коды'}</span></div>
+      </div>
+      <button class="icon-btn detail-menu" aria-label="Действия с аккаунтом" aria-haspopup="menu" aria-expanded="false">${ICON_DOTS}</button>
+    </div>
     <div class="reactor-wrap">
-      <div class="acct-title">${escapeHtml(a.accountName)}</div>
-      <div class="acct-id">${a.steam64 || ''}</div>
       <div class="reactor">
-        <svg class="ring" viewBox="0 0 240 240" aria-hidden="true">
-          <circle class="ring-track" cx="120" cy="120" r="110"/>
-          <circle class="ring-progress" id="ringProgress" cx="120" cy="120" r="110"
-                  stroke-dasharray="691.15" stroke-dashoffset="0"/>
-        </svg>
-        <div class="reactor-center">
-          <div class="big-code" id="bigCode" title="Нажмите, чтобы скопировать"
-               role="button" tabindex="0" aria-label="Код Steam Guard, нажмите чтобы скопировать">${lastCodes[a.id] || '·····'}</div>
-          <div class="reactor-secs" id="reactorSecs">—</div>
+        <div class="code-info">
+          <div class="guard-title">${icon('shield')}Steam Guard</div>
+          <button type="button" class="code-action" id="bigCode" aria-label="Скопировать код Steam Guard" ${lastCodes[a.id] ? '' : 'disabled'}>
+            <span class="big-code" id="codeValue">${escapeHtml(lastCodes[a.id] || '·····')}</span>
+            <span class="copy-mark">${ICON_COPY}</span>
+          </button>
+        </div>
+        <div class="dial">
+          <svg class="ring" viewBox="0 0 240 240" aria-hidden="true">
+            <circle class="ring-track" cx="120" cy="120" r="110"/>
+            <defs><mask id="ticks"><circle cx="120" cy="120" r="110" fill="none" stroke="white" stroke-width="24" stroke-dasharray="4.25 7.2692"/></mask></defs>
+            <g mask="url(#ticks)">
+              <circle class="ring-base" cx="120" cy="120" r="110"/>
+              <circle class="ring-progress" id="ringProgress" cx="120" cy="120" r="110" stroke-dasharray="691.15" stroke-dashoffset="691.15"/>
+            </g>
+          </svg>
+          <span class="reactor-secs" id="reactorSecs" aria-label="До обновления">—</span>
         </div>
       </div>
-      <div class="copy-hint">нажмите на код, чтобы скопировать</div>
       <div class="creds">
         <div class="cred-row">
           <span class="cred-key">Логин</span>
           <span class="cred-val" id="credLogin">${escapeHtml(a.accountName || '—')}</span>
-          <button class="cred-act" id="copyLogin" title="Скопировать логин" aria-label="Скопировать логин">${ICON_COPY}</button>
+          <button class="cred-act" id="copyLogin" aria-label="Скопировать логин">${ICON_COPY}</button>
         </div>
         <div class="cred-row">
           <span class="cred-key">Пароль</span>
           <span class="cred-val masked" id="credPass">${a.hasPassword ? '••••••••' : '—'}</span>
-          ${a.hasPassword ? `<button class="cred-act" id="togglePass" title="Показать пароль" aria-label="Показать пароль">${ICON_EYE}</button>
-          <button class="cred-act" id="copyPass" title="Скопировать пароль" aria-label="Скопировать пароль">${ICON_COPY}</button>` : ''}
+          ${a.hasPassword ? `<button class="cred-act" id="togglePass" aria-label="Показать пароль">${ICON_EYE}</button>
+          <button class="cred-act" id="copyPass" aria-label="Скопировать пароль">${ICON_COPY}</button>` : ''}
         </div>
       </div>
     </div>
-    <div class="divider"></div>
-    <div class="row">
+    <div class="row confirm-head">
       <h3>Подтверждения</h3>
-      <div>
-        <button class="btn" id="refreshConf">Обновить</button>
+      <button class="btn" id="refreshConf">${icon('refresh')}Обновить</button>
+    </div>
+    <div id="confArea" aria-live="polite">
+      ${a.hasSession
+        ? '<p class="muted">Обновите список, чтобы увидеть запросы Steam.</p>'
+        : '<p class="muted">В файле нет сессии. Для этого аккаунта доступны только коды Steam Guard.</p>'}
+    </div>
+    <details class="preferences">
+      <summary>${icon('settings')}Параметры аккаунта${icon('down')}</summary>
+      <label class="proxy-label" for="proxyInput">Прокси</label>
+      <div class="proxy-row">
+        <input id="proxyInput" placeholder="HTTP или SOCKS5" value="${escapeAttr(a.proxy || '')}" />
+        <button class="btn" id="saveProxy">Сохранить</button>
+      </div>
+      <div class="account-actions">
         ${a.hasRevocationCode ? '<button class="btn-red" id="unlinkAcct">Снять аутентификатор</button>' : ''}
         <button class="btn-ghost" id="removeAcct">Удалить из списка</button>
       </div>
-    </div>
-    <div class="proxy-row">
-      <input id="proxyInput" placeholder="прокси: http://user:pass@host:port или socks5://host:port"
-             value="${escapeAttr(a.proxy || '')}" />
-      <button class="btn" id="saveProxy">Сохранить</button>
-    </div>
-    <div id="confArea">
-      ${a.hasSession
-        ? '<p class="muted">Нажмите «Обновить», чтобы загрузить подтверждения.</p>'
-        : '<p class="warn">В этом mafile нет сессии — доступны только коды Steam Guard. Переимпортируйте mafile со свежей сессией для подтверждений.</p>'}
-    </div>`;
+    </details>`;
 
-  const bc = $('#bigCode');
-  bc.addEventListener('click', () => copyCode(a.id));
-  bc.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copyCode(a.id); } });
+  drawTimer();
+  $('#backList').addEventListener('click', backToList);
+  $('.detail-menu').addEventListener('click', e => {
+    e.stopPropagation();
+    if (acctMenuEl?.opener === e.currentTarget) return closeAcctMenu(true);
+    const r = e.currentTarget.getBoundingClientRect();
+    showAcctMenu(r.right, r.bottom + 4, a.id, {anchorRight:true, trigger:e.currentTarget});
+  });
+  $('#bigCode').addEventListener('click', () => copyCode(a.id));
   $('#removeAcct').addEventListener('click', () => removeAccount(a.id));
   $('#saveProxy').addEventListener('click', () => saveProxy(a.id));
   const unlink = $('#unlinkAcct');
@@ -300,12 +512,12 @@ function renderDetail() {
         passEl.textContent = c.password || '—';
         passEl.classList.remove('masked');
         toggleBtn.innerHTML = ICON_EYE_OFF;
-        toggleBtn.title = 'Скрыть пароль';
+        toggleBtn.setAttribute('aria-label', 'Скрыть пароль');
       } else {
         passEl.textContent = '••••••••';
         passEl.classList.add('masked');
         toggleBtn.innerHTML = ICON_EYE;
-        toggleBtn.title = 'Показать пароль';
+        toggleBtn.setAttribute('aria-label', 'Показать пароль');
       }
     } catch (e) {
       toast('Ошибка: ' + e.message);
@@ -327,7 +539,7 @@ function renderDetail() {
 function copyCode(id) {
   const code = lastCodes[id];
   if (!code) return;
-  navigator.clipboard.writeText(code).then(() => toast('Код скопирован: ' + code));
+  navigator.clipboard.writeText(code).then(() => toast('Код скопирован'));
 }
 
 async function saveProxy(id) {
@@ -347,7 +559,11 @@ async function saveProxy(id) {
 }
 
 async function unlinkAuthenticator(id) {
-  if (!confirm('Снять мобильный аутентификатор с аккаунта Steam?\n\nЭто отвяжет Steam Guard от аккаунта. Действие необратимо без повторной привязки. Убедитесь, что у вас есть доступ к аккаунту.')) return;
+  if (!await ask({
+    title: 'Снять аутентификатор?',
+    message: `Аккаунт «${accounts.find(a => a.id === id)?.accountName}» останется без мобильного Steam Guard. Для восстановления защиты потребуется повторная привязка. Убедитесь, что у вас есть доступ к аккаунту.`,
+    action: 'Снять аутентификатор',
+  })) return;
   toast('Снятие аутентификатора…');
   try {
     const res = await api('/api/accounts/' + encodeURIComponent(id) + '/revoke', { method: 'POST' });
@@ -365,23 +581,46 @@ async function unlinkAuthenticator(id) {
 }
 
 async function removeAccount(id) {
-  if (!confirm('Убрать аккаунт из списка и удалить его mafile с диска?\n\n(Аутентификатор НЕ снимается со Steam — для этого используйте «Снять аутентификатор».)')) return;
-  await api('/api/accounts/' + encodeURIComponent(id), { method: 'DELETE' });
-  if (selectedId === id) selectedId = null;
-  delete lastCodes[id];
-  delete credsCache[id];
-  toast('Аккаунт удалён (mafile перемещён в .trash)');
-  await loadAccounts();
+  if (!await ask({
+    title: 'Удалить аккаунт из списка?',
+    message: `Файл аккаунта «${accounts.find(a => a.id === id)?.accountName}» будет перемещён в .trash. Аутентификатор в Steam останется подключён.`,
+    action: 'Удалить из списка',
+  })) return;
+  clearNotice();
+  try {
+    const result = await api('/api/accounts/' + encodeURIComponent(id), { method: 'DELETE' });
+    if (result.ok !== true) {
+      showNotice('Сервер не подтвердил удаление. Проверьте список.', () => loadAccounts());
+      return;
+    }
+    delete lastCodes[id];
+    delete credsCache[id];
+    displayAccounts(accounts.filter(a => a.id !== id));
+    const list = await loadAccounts();
+    if (!list) return;
+    if (list.some(a => a.id === id)) {
+      showNotice('Аккаунт остался в списке. Проверьте результат удаления.', () => loadAccounts());
+      return;
+    }
+    toast('Аккаунт удалён из списка');
+  } catch (error) {
+    showNotice(error.message, () => loadAccounts());
+  }
 }
 
 async function loadConfirmations(id) {
   const area = $('#confArea');
-  if (!area) return;
+  const refresh = $('#refreshConf');
+  if (!area || selectedId !== id || refresh.disabled) return;
+  refresh.disabled = true;
+  area.setAttribute('aria-busy', 'true');
   area.innerHTML = '<p class="muted"><span class="spinner"></span> Загрузка…</p>';
   try {
     const { actions: confirmations } = await api(`/api/accounts/${encodeURIComponent(id)}/actions`);
+    if (!area.isConnected || selectedId !== id) return;
+    if (!Array.isArray(confirmations)) throw new Error('Не удалось получить список запросов.');
     if (!confirmations.length) {
-      area.innerHTML = '<p class="muted">Нет ожидающих подтверждений.</p>';
+      area.innerHTML = '<p class="muted">Сейчас нет запросов на подтверждение.</p>';
       return;
     }
     area.innerHTML = `
@@ -393,24 +632,29 @@ async function loadConfirmations(id) {
         </div>
       </div>
       <div class="confs" id="confList"></div>`;
-    const listEl = $('#confList');
+    const listEl = area.querySelector('#confList');
     confirmations.forEach((c) => listEl.appendChild(renderConf(id, c)));
-    $('#allowAll').addEventListener('click', () => actAll(id, confirmations, true));
-    $('#cancelAll').addEventListener('click', () => actAll(id, confirmations, false));
+    area.querySelector('#allowAll').addEventListener('click', () => actAll(id, confirmations, true));
+    area.querySelector('#cancelAll').addEventListener('click', () => actAll(id, confirmations, false));
   } catch (e) {
+    if (!area.isConnected || selectedId !== id) return;
     area.innerHTML = `<p class="warn">${escapeHtml(e.message)}</p>
       <button class="btn" id="retryConf" style="margin-top:10px">Повторить</button>`;
-    const r = $('#retryConf');
+    const r = area.querySelector('#retryConf');
     if (r) r.addEventListener('click', () => loadConfirmations(id));
+  } finally {
+    refresh.disabled = false;
+    area.removeAttribute('aria-busy');
   }
 }
 
 function renderConf(accId, c) {
   const div = document.createElement('div');
   div.className = 'conf';
-  const sub = (c.summary && c.summary.filter(Boolean).join(' · ')) || c.typeName || '';
+  const sub = (Array.isArray(c.summary) ? c.summary.filter(Boolean).join(' · ') : c.summary) || c.typeName || '';
   div.innerHTML = `
-    ${c.icon ? `<img src="${escapeAttr(c.icon)}" alt="" onerror="this.style.display='none'">` : '<div style="width:44px"></div>'}
+    ${c.icon ? `<img src="${escapeAttr(c.icon)}" alt="" onerror="this.remove()">` : ''}
+    <span class="request-mark">${icon('request')}</span>
     <div class="info">
       <div class="ctitle">${escapeHtml(c.headline || c.typeName || 'Подтверждение')}</div>
       <div class="csub">${escapeHtml(sub)}</div>
@@ -420,12 +664,18 @@ function renderConf(accId, c) {
       <button class="btn-red" aria-label="Отклонить">${ICON_X}</button>
     </div>`;
   const [allowBtn, cancelBtn] = div.querySelectorAll('button');
-  allowBtn.addEventListener('click', () => actAll(accId, [c], true, div));
-  cancelBtn.addEventListener('click', () => actAll(accId, [c], false, div));
+  allowBtn.addEventListener('click', () => actAll(accId, [c], true));
+  cancelBtn.addEventListener('click', () => actAll(accId, [c], false));
   return div;
 }
 
-async function actAll(accId, confs, allow, singleEl) {
+async function actAll(accId, confs, allow) {
+  const area = $('#confArea');
+  if (!area || selectedId !== accId || area.hasAttribute('aria-busy')) return;
+  const controls = [$('#refreshConf'), ...area.querySelectorAll('button')];
+  area.setAttribute('aria-busy', 'true');
+  controls.forEach(button => button.disabled = true);
+  let reload = false;
   try {
     const { ok } = await api(`/api/accounts/${encodeURIComponent(accId)}/actions/resolve`, {
       method: 'POST',
@@ -435,38 +685,62 @@ async function actAll(accId, confs, allow, singleEl) {
         allow,
       }),
     });
+    if (!area.isConnected || selectedId !== accId) return;
     if (ok) {
       toast(allow ? 'Подтверждено' : 'Отклонено');
-      if (singleEl && confs.length === 1) singleEl.remove();
-      else loadConfirmations(accId);
+      reload = true;
     } else {
       toast('Steam отклонил операцию');
     }
   } catch (e) {
-    toast('Ошибка: ' + e.message);
+    if (area.isConnected) toast('Ошибка: ' + e.message);
+  } finally {
+    area.removeAttribute('aria-busy');
+    controls.forEach(button => button.disabled = false);
+    if (reload) loadConfirmations(accId);
   }
 }
 
 const RING_CIRC = 2 * Math.PI * 110;
 
-async function tickCodes() {
-  try {
-    const data = await api('/api/codes');
-    data.codes.forEach((c) => {
-      lastCodes[c.id] = c.code;
-      document.querySelectorAll(`[data-code="${cssEsc(c.id)}"]`).forEach((el) => (el.textContent = c.code));
-    });
+function drawTimer() {
+  if (remaining === null) return;
+  const ring = $('#ringProgress');
+  if (ring) ring.setAttribute('stroke-dashoffset', String(RING_CIRC * (1 - remaining / 30)));
+  const seconds = $('#reactorSecs');
+  if (seconds) seconds.textContent = remaining + ' с';
+}
 
-    const secs = data.secondsRemaining;
-    if (selectedId && lastCodes[selectedId]) {
-      const big = $('#bigCode');
-      if (big) big.textContent = lastCodes[selectedId];
+let updating = false;
+async function tickCodes() {
+  if (!accounts.length || updating || document.hidden) return;
+  updating = true;
+  const snapshot = accounts;
+  try {
+    const data = await api('/api/codes', {signal: AbortSignal.timeout(6000)});
+    if (accounts !== snapshot) return;
+    if (!Array.isArray(data.codes) || !Number.isFinite(data.secondsRemaining)) throw new Error();
+    document.body.classList.remove('update-failed');
+    lastCodes = Object.fromEntries(data.codes.map(row => [row.id, row.code]));
+    remaining = data.secondsRemaining;
+    drawTimer();
+  } catch {
+    if (accounts !== snapshot) return;
+    remaining = null;
+    lastCodes = {};
+    document.body.classList.add('update-failed');
+    if ($('#reactorSecs')) $('#reactorSecs').textContent = '—';
+    $('#ringProgress')?.setAttribute('stroke-dashoffset', String(RING_CIRC));
+  } finally {
+    updating = false;
+    if (accounts === snapshot) {
+      document.querySelectorAll('[data-code], #codeValue').forEach(el => {
+        const value = lastCodes[el.dataset.code ?? selectedId] || '·····';
+        if (el.textContent !== value) el.textContent = value;
+      });
+      if ($('#bigCode')) $('#bigCode').disabled = !lastCodes[selectedId];
     }
-    const ring = $('#ringProgress');
-    if (ring) ring.setAttribute('stroke-dashoffset', String(RING_CIRC * (1 - secs / 30)));
-    const secEl = $('#reactorSecs');
-    if (secEl) secEl.textContent = secs + 's';
-  } catch {}
+  }
 }
 
 function escapeHtml(s) {
@@ -475,49 +749,67 @@ function escapeHtml(s) {
   );
 }
 const escapeAttr = escapeHtml;
-function cssEsc(s) { return String(s).replace(/["\\]/g, '\\$&'); }
 
 const linkOverlay = $('#linkOverlay');
 const linkBody = $('#linkBody');
 let linkId = null;
 let linkPoll = null;
+let dialogVersion = 0;
+let pendingPoll = null;
 
 $('#createBtn').addEventListener('click', openLink);
 $('#linkClose').addEventListener('click', closeLink);
 
 function openLink() {
-  linkId = null;
-  linkOverlay.classList.remove('hidden');
+  if (modalRoot) return;
   renderAuthStep();
+  showPanel(linkOverlay);
 }
 
-function closeLink() {
+function resetDialog() {
+  dialogVersion++;
+  pendingPoll = null;
   if (linkPoll) { clearInterval(linkPoll); linkPoll = null; }
   if (linkId) { fetch('/api/enroll/' + linkId + '/cancel', { method: 'POST' }).catch(() => {}); }
   linkId = null;
-  linkOverlay.classList.add('hidden');
+  linkBody.replaceChildren();
+}
+
+function closeLink() {
+  resetDialog();
+  hidePanel(linkOverlay);
 }
 
 function renderAuthStep() {
+  resetDialog();
   linkBody.innerHTML = `
-    <p class="muted step-intro">Введите данные аккаунта Steam. Создаётся новый мобильный аутентификатор —
-      на аккаунте не должно быть активного Steam Guard Mobile.</p>
-    <label>Логин Steam</label>
-    <input id="linkUser" autocomplete="off" />
-    <label>Пароль</label>
-    <input id="linkPass" type="password" autocomplete="off" />
-    <label>Прокси (необязательно)</label>
-    <input id="linkProxy" placeholder="http://user:pass@host:port или socks5://host:port" />
-    <div class="warn-box"><span class="tag">Важно.</span> Сохраните revocation-код (R-код) после создания — без него снять аутентификатор нельзя.</div>
+    <p class="muted step-intro">COXERHUB — независимое приложение. Для создания нужен аккаунт без активного мобильного Steam Guard.</p>
+    <label for="linkUser">Логин Steam</label>
+    <input id="linkUser" autocomplete="off" aria-describedby="userError" />
+    <p id="userError" class="field-error" hidden>Укажите логин.</p>
+    <label for="linkPass">Пароль</label>
+    <input id="linkPass" type="password" autocomplete="off" aria-describedby="passwordError" />
+    <p id="passwordError" class="field-error" hidden>Введите пароль.</p>
+    <label for="linkProxy">Прокси (необязательно)</label>
+    <input id="linkProxy" placeholder="HTTP или SOCKS5" />
+    <div class="warn-box">После создания сохраните код восстановления (R-код). Он понадобится для отключения аутентификатора.</div>
     <button class="btn-accent full" id="linkSubmit">Войти и создать</button>`;
   $('#linkSubmit').addEventListener('click', startLink);
 }
 
 async function startLink() {
+  const version = dialogVersion;
   const username = $('#linkUser').value.trim();
   const password = $('#linkPass').value;
   const proxy = $('#linkProxy').value.trim();
-  if (!username || !password) { toast('Укажите логин и пароль'); return; }
+  if (!username || !password) {
+    for (const [field, error, missing] of [['#linkUser', '#userError', !username], ['#linkPass', '#passwordError', !password]]) {
+      $(error).hidden = !missing;
+      $(field).setAttribute('aria-invalid', String(missing));
+    }
+    linkBody.querySelector('[aria-invalid="true"]').focus();
+    return;
+  }
   linkBody.innerHTML = spinnerBlock('Вход в Steam…');
   try {
     const { id } = await api('/api/enroll/start', {
@@ -525,20 +817,33 @@ async function startLink() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password, proxy, skipPhone: settings.skipPhone }),
     });
+    if (version !== dialogVersion) {
+      if (id) fetch('/api/enroll/' + id + '/cancel', { method: 'POST' }).catch(() => {});
+      return;
+    }
     linkId = id;
     linkPoll = setInterval(pollLink, 1500);
   } catch (e) {
+    if (version !== dialogVersion) return;
     linkBody.innerHTML = errorBlock(e.message);
     wireRetry();
   }
 }
 
 async function pollLink() {
-  if (!linkId) return;
+  if (!linkId || pendingPoll !== null) return;
+  const version = dialogVersion;
+  pendingPoll = version;
   let state;
   try {
     ({ state } = await api('/api/enroll/' + linkId));
-  } catch { return; }
+  } catch {
+    if (version === dialogVersion) linkBody.innerHTML = spinnerBlock('Связь прервалась. Проверяем состояние…');
+    return;
+  } finally {
+    if (version === dialogVersion) pendingPoll = null;
+  }
+  if (version !== dialogVersion || !state) return;
   if (state.status === 'running') {
     linkBody.innerHTML = spinnerBlock('Ожидание ответа Steam…');
     return;
@@ -588,19 +893,23 @@ function renderPrompt(pending, notice) {
   const p = prompts[pending.type] || { label: pending.type, input: '<input id="promptVal" />' };
   linkBody.innerHTML = `
     ${noticeHtml}
-    <p class="step-label">${escapeHtml(p.label)}</p>
+    <p id="stepQuestion" class="step-label">${escapeHtml(p.label)}</p>
     ${p.input}
     <button class="btn-accent full" id="promptSubmit">${
       pending.type === 'confirmEmailLink' ? 'Я подтвердил, продолжить'
       : pending.type === 'phoneNumber' ? 'Продолжить'
       : 'Отправить'}</button>`;
   const inp = $('#promptVal');
-  if (inp) inp.focus();
+  if (inp) {
+    inp.setAttribute('aria-labelledby', 'stepQuestion');
+    inp.focus();
+  }
   $('#promptSubmit').addEventListener('click', () => submitPrompt());
   if (inp) inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitPrompt(); });
 }
 
 async function submitPrompt() {
+  const version = dialogVersion;
   const inp = $('#promptVal');
   const value = inp ? inp.value.trim() : '';
   linkBody.innerHTML = spinnerBlock('Отправка…');
@@ -610,8 +919,10 @@ async function submitPrompt() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ value }),
     });
+    if (version !== dialogVersion) return;
     linkPoll = setInterval(pollLink, 1500);
   } catch (e) {
+    if (version !== dialogVersion) return;
     linkBody.innerHTML = errorBlock(e.message);
     wireRetry();
   }
@@ -621,17 +932,18 @@ function renderDone(result) {
   linkBody.innerHTML = `
     <div class="done-icon">${ICON_CHECK}</div>
     <p class="step-label">Аутентификатор создан для <b>${escapeHtml(result.accountName || result.steam64)}</b></p>
+    ${result.account === null ? '<p class="warn-box err" role="alert">Файл не сохранён на этом устройстве. Не закрывайте окно, пока не запишете код восстановления.</p>' : ''}
     <div class="creds">
       <div class="cred-row">
         <span class="cred-key">Логин</span>
         <span class="cred-val" id="doneLogin">${escapeHtml(result.login || result.accountName || '—')}</span>
-        <button class="cred-act" id="copyDoneLogin" title="Скопировать логин" aria-label="Скопировать логин">${ICON_COPY}</button>
+        <button class="cred-act" id="copyDoneLogin" aria-label="Скопировать логин">${ICON_COPY}</button>
       </div>
       <div class="cred-row">
         <span class="cred-key">Пароль</span>
         <span class="cred-val masked" id="donePass">••••••••</span>
-        <button class="cred-act" id="toggleDonePass" title="Показать пароль" aria-label="Показать пароль">${ICON_EYE}</button>
-        <button class="cred-act" id="copyDonePass" title="Скопировать пароль" aria-label="Скопировать пароль">${ICON_COPY}</button>
+        <button class="cred-act" id="toggleDonePass" aria-label="Показать пароль">${ICON_EYE}</button>
+        <button class="cred-act" id="copyDonePass" aria-label="Скопировать пароль">${ICON_COPY}</button>
       </div>
     </div>
     <p class="muted" style="text-align:center;margin-top:8px">Логин и пароль сохранены в .maFile</p>
@@ -653,7 +965,7 @@ function renderDone(result) {
     donePass.textContent = doneShown ? (result.password || '—') : '••••••••';
     donePass.classList.toggle('masked', !doneShown);
     toggleDone.innerHTML = doneShown ? ICON_EYE_OFF : ICON_EYE;
-    toggleDone.title = doneShown ? 'Скрыть пароль' : 'Показать пароль';
+    toggleDone.setAttribute('aria-label', doneShown ? 'Скрыть пароль' : 'Показать пароль');
   });
   $('#copyDonePass').addEventListener('click', () => {
     if (!result.password) { toast('Пароль не сохранён'); return; }
@@ -683,53 +995,80 @@ function errorBlock(msg) {
 
 const settings = loadSettings();
 function loadSettings() {
+  const defaults = { skipPhone: false, welcome: true, winter: true, intro: true };
   try {
-    return { skipPhone: false, welcome: true, ...JSON.parse(localStorage.getItem('coxerSettings') || '{}') };
+    return { ...defaults, ...JSON.parse(localStorage.getItem('coxerSettings') || '{}') };
   } catch {
-    return { skipPhone: false, welcome: true };
+    return defaults;
   }
 }
 function saveSettings() {
-  localStorage.setItem('coxerSettings', JSON.stringify(settings));
+  try {
+    localStorage.setItem('coxerSettings', JSON.stringify(settings));
+    return true;
+  } catch {
+    toast('Настройки изменены только до перезагрузки. Хранилище браузера недоступно.');
+    return false;
+  }
 }
 
 const settingsOverlay = $('#settingsOverlay');
 $('#settingsBtn').addEventListener('click', () => {
+  $('#setWinter').checked = settings.winter;
+  $('#setIntro').checked = settings.intro;
   $('#setSkipPhone').checked = settings.skipPhone;
   $('#setWelcome').checked = settings.welcome;
-  settingsOverlay.classList.remove('hidden');
+  showPanel(settingsOverlay);
 });
-$('#settingsClose').addEventListener('click', () => settingsOverlay.classList.add('hidden'));
-settingsOverlay.addEventListener('click', (e) => {
-  if (e.target === settingsOverlay) settingsOverlay.classList.add('hidden');
+$('#settingsClose').addEventListener('click', dismissPanel);
+$('#setWinter').addEventListener('change', e => {
+  settings.winter = e.target.checked;
+  season.winter(settings.winter);
+  saveSettings();
+});
+$('#setIntro').addEventListener('change', e => {
+  settings.intro = e.target.checked;
+  saveSettings();
 });
 $('#setSkipPhone').addEventListener('change', (e) => {
   settings.skipPhone = e.target.checked;
-  saveSettings();
-  toast(settings.skipPhone ? 'Привязка телефона будет пропускаться' : 'Привязка телефона включена');
+  if (saveSettings()) toast(settings.skipPhone ? 'Привязка телефона будет пропускаться' : 'Привязка телефона включена');
 });
 $('#setWelcome').addEventListener('change', (e) => {
   settings.welcome = e.target.checked;
   saveSettings();
-  toast(settings.welcome ? 'Приветствие будет показываться' : 'Приветствие отключено');
-  if (!settings.welcome) closeWelcome();
+  welcomeEl.classList.toggle('hidden', !settings.welcome);
 });
 
 const welcomeEl = $('#welcome');
 function closeWelcome() {
-  if (!welcomeEl || welcomeEl.classList.contains('hidden')) return;
-  welcomeEl.classList.add('closing');
-  setTimeout(() => {
-    welcomeEl.classList.add('hidden');
-    welcomeEl.classList.remove('closing');
-  }, 320);
+  welcomeEl.classList.add('hidden');
 }
-function showWelcome() {
-  if (!welcomeEl || !settings.welcome) return;
-  setTimeout(() => welcomeEl.classList.remove('hidden'), 600);
-}
-$('#welcomeClose').addEventListener('click', closeWelcome);
 
-showWelcome();
-loadAccounts().then(tickCodes);
+$('#welcomeClose').addEventListener('click', closeWelcome);
+$('#emptyCreate').addEventListener('click', openLink);
+$('#emptyImport').addEventListener('click', () => fileInput.click());
+$('#emptyState').addEventListener('dragover', e => {
+  e.preventDefault();
+  $('#emptyState').classList.add('drag');
+});
+$('#emptyState').addEventListener('dragleave', e => {
+  if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('drag');
+});
+$('#emptyState').addEventListener('drop', e => {
+  e.preventDefault();
+  $('#emptyState').classList.remove('drag');
+  readFiles([...e.dataTransfer.files]);
+});
+async function initialLoad() {
+  const list = await loadAccounts().finally(season.settle);
+  if (!list) return;
+  if (history.state?.detail && selectedId) setMobileScreen(true);
+  await tickCodes();
+}
+$('#retryLoad').addEventListener('click', initialLoad);
+season.start(settings);
+if (settings.welcome) welcomeEl.classList.remove('hidden');
+initialLoad();
+document.addEventListener('visibilitychange', tickCodes);
 setInterval(tickCodes, 1000);
